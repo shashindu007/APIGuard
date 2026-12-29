@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: apiguard
+      POSTGRES_USER: ${DATABASE_USER:?Copy .env.example to .env first}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Copy .env.example to .env first}
+    ports:
+      # Only this computer can connect. Port 5433, because 5432 is often used by an installed PostgreSQL.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # Since version 18 the image keeps its data under this folder, not under /var/lib/postgresql/data.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:

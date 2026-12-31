@@ -33,8 +33,18 @@ The API is at `http://localhost:8081`. The data is in memory, so it starts clean
 | `POST /auth/register` | no | `201` and a new patient. Email already used: `409` |
 | `POST /auth/login` | no | `200` and `{ "token": "..." }`. Wrong email or password: `401` |
 | `GET /doctors` | no | `200` and all doctors |
+| `POST /appointments`, `GET /appointments` | yes | Create one, or list only your own |
+| `GET`, `PUT`, `DELETE /appointments/{id}` | yes | Owner only, otherwise `404` |
+| `GET /appointments/search?patientId=` | yes | Your appointments, if `patientId` is your own ID, otherwise `404` |
+| `POST /reports`, `GET /reports` | yes | Create one, or list only your own |
+| `GET`, `DELETE /reports/{id}` | yes | Owner only, otherwise `404` |
+| `POST /family-members`, `GET /family-members` | yes | Create one, or list only your own |
+| `GET`, `PUT`, `DELETE /family-members/{id}` | yes | Owner only, otherwise `404` |
+| `GET /admin/users` | yes | Admin only, otherwise `403` |
 
-Every other path needs a token and answers `401` without one. A token is valid for 60 minutes.
+Create answers `201`, read, update and list answer `200`, delete answers `204`, and wrong input answers `400`.
+
+Every other path needs a token and answers `401` without one. A token is valid for 60 minutes, or until the app restarts.
 
 ## Log in with Swagger
 

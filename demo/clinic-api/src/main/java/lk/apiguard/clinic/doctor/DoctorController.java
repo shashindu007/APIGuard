@@ -14,9 +14,12 @@ public class DoctorController {
         this.doctorService = doctorService;
     }
 
-    /** Public on purpose: a patient can see the doctors before login. */
+    /**
+     * Public on purpose: a patient can see the doctors before login.
+     * The method name becomes the operationId in the OpenAPI file, so it must be unique in the API.
+     */
     @GetMapping("/doctors")
-    public List<DoctorResponse> findAll() {
+    public List<DoctorResponse> listDoctors() {
         return doctorService.findAll();
     }
 }

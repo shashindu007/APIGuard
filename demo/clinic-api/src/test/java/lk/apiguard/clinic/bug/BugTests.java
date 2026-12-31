@@ -63,6 +63,26 @@ class BugTests {
         assertThat(attacksThatWork()).isEmpty();
     }
 
+    @Test
+    void allBugsWorkTogether() throws Exception {
+        switches.set("all");
+
+        assertThat(attacksThatWork()).hasSize(10).containsExactly(Bug.values());
+    }
+
+    /** Later, a hole that is not in our list of bugs would look like a false alarm of APIGuard. */
+    @Test
+    void theEndpointsWithoutABugStaySafeWithAllBugsOn() throws Exception {
+        switches.set("all");
+        newAppointment();
+        String member = newFamilyMember();
+
+        assertThat(asB(get("/appointments")).getContentAsString()).doesNotContain(MARKER_OF_A);
+        assertThat(asB(get("/family-members")).getContentAsString()).doesNotContain(MARKER_OF_A);
+        assertThat(asB(delete(member)).getStatus()).isEqualTo(404);
+        assertThat(asA(get(member)).getStatus()).isEqualTo(200);
+    }
+
     /** The status says "refused", but the data has changed. A tool that trusts the status misses this bug. */
     @Test
     void b08Answers403ButSavesTheChange() throws Exception {
@@ -123,6 +143,7 @@ class BugTests {
                 newAppointment();
                 yield showsDataOfA(asB(get("/appointments/search?patientId=2")));
             }
+            case B10 -> asB(get("/admin/users")).getContentAsString().contains("patient.a@example.com");
         };
     }
 

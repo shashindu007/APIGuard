@@ -20,5 +20,7 @@ public enum Bug {
     /** PUT /family-members/{id} answers 403 to another patient, but saves the change. */
     B08,
     /** GET /appointments/search accepts the ID of another patient. */
-    B09
+    B09,
+    /** GET /admin/users opens for every logged-in user. */
+    B10
 }

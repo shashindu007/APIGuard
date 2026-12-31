@@ -19,6 +19,8 @@ import java.util.Locale;
 import java.util.Map;
 
 import com.jayway.jsonpath.JsonPath;
+import lk.apiguard.clinic.bug.BugSwitches;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -27,12 +29,30 @@ import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** APIGuard reads the OpenAPI file, so a mistake in it would hide endpoints from our tests. */
-@SpringBootTest
+@SpringBootTest(properties = "springdoc.cache.disabled=true")
 @AutoConfigureMockMvc
 class OpenApiTests {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private BugSwitches switches;
+
+    @AfterEach
+    void turnAllBugsOff() {
+        switches.set("none");
+    }
+
+    /** B07 opens an endpoint, but the file must still say "login required". That difference is the bug. */
+    @Test
+    void theBugsNeverChangeTheFile() throws Exception {
+        String withoutBugs = openApiFile();
+        switches.set("all");
+
+        // The cache is off in this test class. Otherwise we would compare the first file with itself.
+        assertThat(openApiFile()).isEqualTo(withoutBugs);
+    }
 
     @Test
     void openApiFileDescribesTheDoctorsEndpoint() throws Exception {
@@ -69,11 +89,21 @@ class OpenApiTests {
         assertThat(privateEndpoints).isNotEmpty();
 
         for (String endpoint : privateEndpoints) {
-            String[] parts = endpoint.split(" ");
-            int status = mockMvc.perform(request(HttpMethod.valueOf(parts[0]), parts[1].replace("{id}", "1")))
-                    .andReturn().getResponse().getStatus();
-            assertThat(status).as("%s without a token", endpoint).isEqualTo(401);
+            assertThat(statusWithoutLogin(endpoint)).as("%s without a token", endpoint).isEqualTo(401);
         }
+    }
+
+    @Test
+    void withAllBugsOnOnlyOnePrivateEndpointOpensWithoutLogin() throws Exception {
+        switches.set("all");
+
+        List<String> open = new ArrayList<>();
+        for (String endpoint : endpoints(false)) {
+            if (statusWithoutLogin(endpoint) != 401) {
+                open.add(endpoint);
+            }
+        }
+        assertThat(open).containsExactly("GET /family-members/{id}");
     }
 
     /** The logged-in user comes from the token, so it must not look like an input. */
@@ -176,10 +206,19 @@ class OpenApiTests {
                 .andExpect(content().string(containsString("id=\"swagger-ui\"")));
     }
 
+    private int statusWithoutLogin(String endpoint) throws Exception {
+        String[] parts = endpoint.split(" ");
+        return mockMvc.perform(request(HttpMethod.valueOf(parts[0]), parts[1].replace("{id}", "1")))
+                .andReturn().getResponse().getStatus();
+    }
+
+    private String openApiFile() throws Exception {
+        return mockMvc.perform(get("/v3/api-docs")).andReturn().getResponse().getContentAsString();
+    }
+
     /** All endpoints in the file, for example "GET /doctors". Public ones have an empty "security" list. */
     private List<String> endpoints(boolean isPublic) throws Exception {
-        String file = mockMvc.perform(get("/v3/api-docs")).andReturn().getResponse().getContentAsString();
-        Map<String, Map<String, Map<String, Object>>> paths = JsonPath.read(file, "$.paths");
+        Map<String, Map<String, Map<String, Object>>> paths = JsonPath.read(openApiFile(), "$.paths");
 
         List<String> found = new ArrayList<>();
         paths.forEach((path, methods) -> methods.forEach((method, endpoint) -> {

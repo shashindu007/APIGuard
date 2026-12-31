@@ -115,6 +115,22 @@ class OpenApiTests {
     }
 
     @Test
+    void aFamilyMemberListsItsValuesAndLimits() throws Exception {
+        String schema = "$.components.schemas.FamilyMemberRequest";
+
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath(schema + ".required", containsInAnyOrder("name", "relationship")))
+                .andExpect(jsonPath(schema + ".properties.relationship.enum",
+                        containsInAnyOrder("PARENT", "CHILD", "SPOUSE", "OTHER")))
+                .andExpect(jsonPath(schema + ".properties.name.maxLength").value(100))
+                .andExpect(jsonPath(schema + ".properties.birthYear.minimum").value(1900))
+                .andExpect(jsonPath(schema + ".properties.birthYear.maximum").value(2026))
+                .andExpect(jsonPath(schema + ".properties.note.maxLength").value(200))
+                .andExpect(jsonPath("$.components.schemas.FamilyMemberResponse.required",
+                        containsInAnyOrder("id", "ownerId", "name", "relationship")));
+    }
+
+    @Test
     void answersListTheFieldsThatAreAlwaysThere() throws Exception {
         String schemas = "$.components.schemas.";
 

@@ -3,14 +3,18 @@ package lk.apiguard.clinic;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import com.jayway.jsonpath.JsonPath;
@@ -18,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** APIGuard reads the OpenAPI file, so a mistake in it would hide endpoints from our tests. */
@@ -52,18 +57,45 @@ class OpenApiTests {
     /** An empty "security" list means: no login. APIGuard does not test these endpoints. */
     @Test
     void onlyTheseThreeEndpointsArePublic() throws Exception {
-        String file = mockMvc.perform(get("/v3/api-docs")).andReturn().getResponse().getContentAsString();
-        Map<String, Map<String, Map<String, Object>>> paths = JsonPath.read(file, "$.paths");
+        assertThat(endpoints(true))
+                .containsExactlyInAnyOrder("POST /auth/register", "POST /auth/login", "GET /doctors");
+    }
 
-        List<String> publicEndpoints = new ArrayList<>();
-        paths.forEach((path, methods) -> methods.forEach((method, endpoint) -> {
-            if (List.of().equals(endpoint.get("security"))) {
-                publicEndpoints.add(method + " " + path);
-            }
-        }));
+    /** The file only describes the lock. This test tries the real one, also for every endpoint that we add later. */
+    @Test
+    void everyOtherEndpointIsReallyLocked() throws Exception {
+        List<String> privateEndpoints = endpoints(false);
+        assertThat(privateEndpoints).isNotEmpty();
 
-        assertThat(publicEndpoints)
-                .containsExactlyInAnyOrder("post /auth/register", "post /auth/login", "get /doctors");
+        for (String endpoint : privateEndpoints) {
+            String[] parts = endpoint.split(" ");
+            int status = mockMvc.perform(request(HttpMethod.valueOf(parts[0]), parts[1].replace("{id}", "1")))
+                    .andReturn().getResponse().getStatus();
+            assertThat(status).as("%s without a token", endpoint).isEqualTo(401);
+        }
+    }
+
+    /** The logged-in user comes from the token, so it must not look like an input. */
+    @Test
+    void theOnlyInputsInAnAddressAreIds() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths..parameters[*].name", everyItem(is("id"))));
+    }
+
+    /** Without a real doctor as the example, APIGuard cannot create an appointment. */
+    @Test
+    void anAppointmentListsItsExampleDoctorAndLimits() throws Exception {
+        String schema = "$.components.schemas.AppointmentRequest";
+
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath(schema + ".properties.doctorId.example").value(1))
+                .andExpect(jsonPath(schema + ".required", containsInAnyOrder("doctorId", "date")))
+                .andExpect(jsonPath(schema + ".properties.date.format").value("date"))
+                .andExpect(jsonPath(schema + ".properties.note.maxLength").value(200))
+                .andExpect(jsonPath("$.components.schemas.AppointmentResponse.required",
+                        containsInAnyOrder("id", "ownerId", "doctorId", "date")))
+                .andExpect(jsonPath("$.paths['/appointments'].post.responses['201']").exists())
+                .andExpect(jsonPath("$.paths['/appointments/{id}'].delete.responses['204']").exists());
     }
 
     /** APIGuard makes its test data from these rules. */
@@ -106,5 +138,19 @@ class OpenApiTests {
         mockMvc.perform(get("/swagger-ui/index.html"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("id=\"swagger-ui\"")));
+    }
+
+    /** All endpoints in the file, for example "GET /doctors". Public ones have an empty "security" list. */
+    private List<String> endpoints(boolean isPublic) throws Exception {
+        String file = mockMvc.perform(get("/v3/api-docs")).andReturn().getResponse().getContentAsString();
+        Map<String, Map<String, Map<String, Object>>> paths = JsonPath.read(file, "$.paths");
+
+        List<String> found = new ArrayList<>();
+        paths.forEach((path, methods) -> methods.forEach((method, endpoint) -> {
+            if (List.of().equals(endpoint.get("security")) == isPublic) {
+                found.add(method.toUpperCase(Locale.ROOT) + " " + path);
+            }
+        }));
+        return found;
     }
 }

@@ -4,6 +4,8 @@ A small API that APIGuard tests. It runs on your own computer and uses made-up d
 
 **Never put real data in it, and never use these passwords anywhere else.** They are public.
 
+It has ten security bugs on purpose. They are off until you turn them on, and only your own computer can reach the API.
+
 ## Run it
 
 You need Java 25. Run these commands in the root folder of the repository.
@@ -45,6 +47,72 @@ The API is at `http://localhost:8081`. The data is in memory, so it starts clean
 Create answers `201`, read, update and list answer `200`, delete answers `204`, and wrong input answers `400`.
 
 Every other path needs a token and answers `401` without one. A token is valid for 60 minutes, or until the app restarts.
+
+## Bugs on purpose
+
+APIGuard must find these bugs. We know the right answers, so we can count what it finds and what it misses.
+
+| Bug | Endpoint | When the bug is on |
+|---|---|---|
+| B01 | `GET /appointments/{id}` | Another patient can read it |
+| B02 | `PUT /appointments/{id}` | Another patient can change it |
+| B03 | `DELETE /appointments/{id}` | Another patient can delete it |
+| B04 | `GET /reports/{id}` | Another patient can read it |
+| B05 | `DELETE /reports/{id}` | Another patient can delete it |
+| B06 | `GET /reports` | Shows the reports of all patients |
+| B07 | `GET /family-members/{id}` | Works without login |
+| B08 | `PUT /family-members/{id}` | Answers `403` to another patient, but saves the change |
+| B09 | `GET /appointments/search?patientId=` | Accepts the ID of another patient |
+| B10 | `GET /admin/users` | Every patient can open it |
+
+There are two ways to turn them on. Both accept `none`, `all`, or a list such as `B01,B04`.
+
+- **At the start:** set `CLINIC_BUGS` in `.env`.
+- **While the app is running:** set `CLINIC_DEMO_KEY` in `.env` before the start, and then use `PUT /demo/bugs` as in the demo below. Without a key in the settings, this endpoint answers `404`.
+
+The bugs never change the OpenAPI file. For example, with B07 the file still says that login is required.
+
+## Demo: open another patient's report
+
+Start the app, and run these commands in Git Bash or another Bash terminal.
+
+1. Write your key, and log in as both patients:
+
+```bash
+KEY="write the value of CLINIC_DEMO_KEY here"
+
+login() {
+  curl -s -X POST http://localhost:8081/auth/login -H "Content-Type: application/json" \
+    -d "{\"email\":\"$1\",\"password\":\"$2\"}" | cut -d '"' -f 4
+}
+TOKEN_A=$(login patient.a@example.com Patient-A-2027)
+TOKEN_B=$(login patient.b@example.com Patient-B-2027)
+```
+
+2. Patient A saves a private report. After a fresh start, its ID is 1:
+
+```bash
+curl -X POST http://localhost:8081/reports -H "Authorization: Bearer $TOKEN_A" \
+  -H "Content-Type: application/json" -d '{"title":"Blood test","content":"Private data of A"}'
+```
+
+3. Turn on the bug, and open A's report as patient B. The answer is `200` with A's private data:
+
+```bash
+curl -X PUT http://localhost:8081/demo/bugs -H "X-Demo-Key: $KEY" \
+  -H "Content-Type: application/json" -d '{"bugs":"B04"}'
+
+curl -i http://localhost:8081/reports/1 -H "Authorization: Bearer $TOKEN_B"
+```
+
+4. Turn the bug off, and try again. The answer is `404`:
+
+```bash
+curl -X PUT http://localhost:8081/demo/bugs -H "X-Demo-Key: $KEY" \
+  -H "Content-Type: application/json" -d '{"bugs":"none"}'
+
+curl -i http://localhost:8081/reports/1 -H "Authorization: Bearer $TOKEN_B"
+```
 
 ## Log in with Swagger
 

@@ -41,7 +41,9 @@ public class FamilyMemberController {
 
     @GetMapping("/{id}")
     public FamilyMemberResponse getFamilyMember(@AuthenticationPrincipal Jwt token, @PathVariable Long id) {
-        return familyMemberService.get(CurrentUser.idOf(token), id);
+        // Only B07 lets a request without a token come here. Then there is no user, and "nobody" owns no records.
+        Long userId = token == null ? null : CurrentUser.idOf(token);
+        return familyMemberService.get(userId, id);
     }
 
     @PutMapping("/{id}")

@@ -15,6 +15,10 @@ public enum Bug {
     B05,
     /** GET /reports returns the reports of all patients. */
     B06,
+    /** GET /family-members/{id} works without login. */
+    B07,
+    /** PUT /family-members/{id} answers 403 to another patient, but saves the change. */
+    B08,
     /** GET /appointments/search accepts the ID of another patient. */
     B09
 }

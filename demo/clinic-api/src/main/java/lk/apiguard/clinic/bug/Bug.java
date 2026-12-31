@@ -9,6 +9,12 @@ public enum Bug {
     B02,
     /** DELETE /appointments/{id} has no owner check. */
     B03,
+    /** GET /reports/{id} has no owner check. */
+    B04,
+    /** DELETE /reports/{id} has no owner check. */
+    B05,
+    /** GET /reports returns the reports of all patients. */
+    B06,
     /** GET /appointments/search accepts the ID of another patient. */
     B09
 }

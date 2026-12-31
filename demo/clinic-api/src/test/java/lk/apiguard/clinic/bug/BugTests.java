@@ -76,6 +76,12 @@ class BugTests {
                 yield asA(get(appointment)).getContentAsString().contains(CHANGE_OF_B);
             }
             case B03 -> isGoneAfterBDeletes(newAppointment());
+            case B04 -> showsDataOfA(asB(get(newReport())));
+            case B05 -> isGoneAfterBDeletes(newReport());
+            case B06 -> {
+                newReport();
+                yield showsDataOfA(asB(get("/reports")));
+            }
             case B09 -> {
                 newAppointment();
                 yield showsDataOfA(asB(get("/appointments/search?patientId=2")));
@@ -94,6 +100,11 @@ class BugTests {
 
     private String newAppointment() throws Exception {
         return createAsA("/appointments", appointmentWithNote(MARKER_OF_A));
+    }
+
+    private String newReport() throws Exception {
+        return createAsA("/reports", """
+                { "title": "Blood test", "content": "%s" }""".formatted(MARKER_OF_A));
     }
 
     private static String appointmentWithNote(String note) {

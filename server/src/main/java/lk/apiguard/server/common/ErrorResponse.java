@@ -24,11 +24,12 @@ public record ErrorResponse(
     }
 
     static ResponseEntity<Object> create(ErrorCode code, HttpServletRequest request, HttpHeaders headers) {
-        return create(code, code.detail(), null, request, headers);
+        return create(code, null, request, headers);
     }
 
-    static ResponseEntity<Object> create(ErrorCode code, String detail, List<FieldProblem> fieldErrors,
-            HttpServletRequest request, HttpHeaders headers) {
+    static ResponseEntity<Object> create(ErrorCode code, List<FieldProblem> fieldErrors, HttpServletRequest request,
+            HttpHeaders headers) {
+        String detail = fieldErrors == null ? code.detail() : "One or more fields are not valid.";
         ErrorResponse body = new ErrorResponse("about:blank", code.title(), code.status().value(), detail, code,
                 RequestIdFilter.idOf(request), fieldErrors);
         return ResponseEntity.status(code.status())

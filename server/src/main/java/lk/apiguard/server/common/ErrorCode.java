@@ -9,6 +9,7 @@ public enum ErrorCode {
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Login needed", "The token is missing, wrong or expired."),
     NOT_FOUND(HttpStatus.NOT_FOUND, "Not found", "It does not exist, or it is not yours."),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "Method not allowed", "This path does not support this method."),
+    EMAIL_TAKEN(HttpStatus.CONFLICT, "Email taken", "This email already has an account."),
     UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Wrong format", "This path does not accept this format."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Internal error", "Something went wrong on our side.");
 

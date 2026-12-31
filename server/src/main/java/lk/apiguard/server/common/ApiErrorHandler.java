@@ -3,6 +3,7 @@ package lk.apiguard.server.common;
 import java.util.Comparator;
 import java.util.List;
 
+import lk.apiguard.server.common.ErrorResponse.FieldProblem;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -24,7 +25,7 @@ public class ApiErrorHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler
     ResponseEntity<Object> handleOurOwnError(ApiException error, ServletWebRequest request) {
-        return ErrorResponse.create(error.code(), request.getRequest(), new HttpHeaders());
+        return ErrorResponse.create(error.code(), error.fieldErrors(), request.getRequest(), new HttpHeaders());
     }
 
     /** SecurityConfig sends a request without a good token here. */
@@ -46,11 +47,11 @@ public class ApiErrorHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException error,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        List<ErrorResponse.FieldProblem> fieldErrors = error.getBindingResult().getFieldErrors().stream()
-                .map(problem -> new ErrorResponse.FieldProblem(problem.getField(), problem.getDefaultMessage()))
-                .sorted(Comparator.comparing(ErrorResponse.FieldProblem::field))
+        List<FieldProblem> fieldErrors = error.getBindingResult().getFieldErrors().stream()
+                .map(problem -> new FieldProblem(problem.getField(), problem.getDefaultMessage()))
+                .sorted(Comparator.comparing(FieldProblem::field))
                 .toList();
-        return ErrorResponse.create(ErrorCode.VALIDATION_FAILED, "One or more fields are not valid.", fieldErrors,
+        return ErrorResponse.create(ErrorCode.VALIDATION_FAILED, fieldErrors,
                 ((ServletWebRequest) request).getRequest(), headers);
     }
 

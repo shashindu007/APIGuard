@@ -49,7 +49,7 @@ class RegisterTests {
                 .andExpect(jsonPath("$.name").value("Nimal"))
                 .andExpect(jsonPath("$.role").value("PATIENT"));
 
-        User saved = findByEmail("nimal@example.com");
+        User saved = userRepository.findByEmail("nimal@example.com").orElseThrow();
         assertThat(saved.getPasswordHash()).isNotEqualTo("a-long-password");
         assertThat(passwordEncoder.matches("a-long-password", saved.getPasswordHash())).isTrue();
     }
@@ -61,7 +61,7 @@ class RegisterTests {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.role").value("PATIENT"));
 
-        assertThat(findByEmail("sly@example.com").getRole()).isEqualTo(Role.PATIENT);
+        assertThat(userRepository.findByEmail("sly@example.com").orElseThrow().getRole()).isEqualTo(Role.PATIENT);
     }
 
     @Test
@@ -106,12 +106,6 @@ class RegisterTests {
 
     private ResultActions register(String body) throws Exception {
         return mockMvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON).content(body));
-    }
-
-    private User findByEmail(String email) {
-        return userRepository.findAll().stream()
-                .filter(user -> user.getEmail().equals(email))
-                .findFirst().orElseThrow();
     }
 
     private static String sinhalaPassword(String email, int letters) {

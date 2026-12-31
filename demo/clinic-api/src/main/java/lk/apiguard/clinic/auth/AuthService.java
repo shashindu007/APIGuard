@@ -20,10 +20,12 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final TokenService tokenService;
 
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, TokenService tokenService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.tokenService = tokenService;
     }
 
     public UserResponse register(RegisterRequest request) {
@@ -37,6 +39,14 @@ public class AuthService {
         String passwordHash = passwordEncoder.encode(request.password());
         User user = userRepository.save(new User(email, passwordHash, request.name(), Role.PATIENT));
         return UserResponse.from(user);
+    }
+
+    /** An unknown email and a wrong password give the same answer, so login does not tell who has an account. */
+    public LoginResponse login(LoginRequest request) {
+        User user = userRepository.findByEmail(lowerCase(request.email()))
+                .filter(found -> passwordEncoder.matches(request.password(), found.getPasswordHash()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong email or password."));
+        return new LoginResponse(tokenService.createFor(user));
     }
 
     private static String lowerCase(String email) {

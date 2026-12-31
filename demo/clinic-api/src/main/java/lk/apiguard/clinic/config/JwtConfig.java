@@ -10,9 +10,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
-/** The secret key that signs our login tokens, and the checker that uses it. */
+/** The secret key of our login tokens. The encoder signs with it, and the decoder checks with it. */
 @Configuration
 public class JwtConfig {
 
@@ -35,6 +37,11 @@ public class JwtConfig {
             throw new IllegalStateException(BAD_SECRET);
         }
         return new SecretKeySpec(secret, "HmacSHA256");
+    }
+
+    @Bean
+    JwtEncoder jwtEncoder(SecretKey jwtKey) {
+        return NimbusJwtEncoder.withSecretKey(jwtKey).build();
     }
 
     /** Checks the signature and the end time of every token. */

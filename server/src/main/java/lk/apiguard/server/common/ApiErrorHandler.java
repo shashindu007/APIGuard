@@ -28,6 +28,13 @@ public class ApiErrorHandler extends ResponseEntityExceptionHandler {
         return ErrorResponse.create(error.code(), error.fieldErrors(), request.getRequest(), new HttpHeaders());
     }
 
+    @ExceptionHandler
+    ResponseEntity<Object> handleTooManyRequests(TooManyRequestsException error, ServletWebRequest request) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.RETRY_AFTER, String.valueOf(error.secondsToWait()));
+        return ErrorResponse.create(error.code(), request.getRequest(), headers);
+    }
+
     /** SecurityConfig sends a request without a good token here. */
     @ExceptionHandler
     ResponseEntity<Object> handleMissingLogin(AuthenticationException error, ServletWebRequest request) {

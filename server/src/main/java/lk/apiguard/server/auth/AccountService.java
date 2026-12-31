@@ -2,6 +2,7 @@ package lk.apiguard.server.auth;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
@@ -23,6 +24,10 @@ public class AccountService {
     private final TokenService tokenService;
     private final Clock clock;
 
+    /** Limits from CLAUDE.md, section 10. */
+    private final AttemptLimiter wrongPasswords;
+    private final AttemptLimiter newAccounts;
+
     /** We check this hash when nobody has the email. */
     private final String hashForUnknownEmail;
 
@@ -32,10 +37,23 @@ public class AccountService {
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
         this.clock = clock;
+        this.wrongPasswords = new AttemptLimiter(5, Duration.ofMinutes(15), clock);
+        this.newAccounts = new AttemptLimiter(5, Duration.ofHours(1), clock);
         this.hashForUnknownEmail = passwordEncoder.encode("nobody has this password");
     }
 
-    public UserResponse register(RegisterRequest request) {
+    /** "address" is the IP address of the visitor. Only a request that creates an account counts for the limit. */
+    public UserResponse register(RegisterRequest request, String address) {
+        newAccounts.take(address);
+        try {
+            return createAccount(request);
+        } catch (RuntimeException noNewAccount) {
+            newAccounts.giveBack(address);
+            throw noNewAccount;
+        }
+    }
+
+    private UserResponse createAccount(RegisterRequest request) {
         if (request.password().getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
             throw ApiException.wrongField("password", "must have at most 72 bytes. Some letters need more than one");
         }
@@ -53,14 +71,20 @@ public class AccountService {
     }
 
     /** An unknown email and a wrong password give the same answer, so login does not tell who has an account. */
-    public LoginResponse login(LoginRequest request) {
-        Optional<AppUser> user = appUserRepository.findByEmail(lowerCase(request.email()));
+    public LoginResponse login(LoginRequest request, String address) {
+        String email = lowerCase(request.email());
+        // Both together: with only the email, anybody could lock another person out.
+        String limitKey = address + " " + email;
+        wrongPasswords.take(limitKey);
+
+        Optional<AppUser> user = appUserRepository.findByEmail(email);
         // BCrypt is slow. Without this work, an unknown email would get a faster answer, and that would tell it too.
         String hash = user.map(AppUser::getPasswordHash).orElse(hashForUnknownEmail);
         boolean passwordIsRight = passwordEncoder.matches(request.password(), hash);
         if (user.isEmpty() || !passwordIsRight) {
             throw new ApiException(ErrorCode.BAD_CREDENTIALS);
         }
+        wrongPasswords.giveBack(limitKey);
         return tokenService.createFor(user.get().getId());
     }
 

@@ -1,5 +1,6 @@
 package lk.apiguard.server.auth;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,12 +22,12 @@ public class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public UserResponse register(@Valid @RequestBody RegisterRequest request) {
-        return accountService.register(request);
+    public UserResponse register(@Valid @RequestBody RegisterRequest request, HttpServletRequest http) {
+        return accountService.register(request, http.getRemoteAddr());
     }
 
     @PostMapping("/login")
-    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
-        return accountService.login(request);
+    public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return accountService.login(request, http.getRemoteAddr());
     }
 }

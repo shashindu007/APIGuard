@@ -181,7 +181,7 @@ class BugTests {
 
     /** Returns the address of the new record, for example "/appointments/5". */
     private String createAsA(String path, String body) throws Exception {
-        MockHttpServletResponse answer = send(post(path).contentType(MediaType.APPLICATION_JSON).content(body), patientA());
+        MockHttpServletResponse answer = asA(post(path), body);
         assertThat(answer.getStatus()).isEqualTo(201);
         return path + "/" + JsonPath.read(answer.getContentAsString(), "$.id");
     }

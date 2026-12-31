@@ -1,6 +1,7 @@
 package lk.apiguard.clinic.bug;
 
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -26,6 +27,10 @@ public class BugSwitches {
 
     public boolean isOn(Bug bug) {
         return on.contains(bug);
+    }
+
+    public List<Bug> allThatAreOn() {
+        return List.copyOf(on);
     }
 
     /** With a wrong name, this throws an exception and nothing changes. */

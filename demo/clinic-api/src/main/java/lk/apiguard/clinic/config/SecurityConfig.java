@@ -32,6 +32,8 @@ public class SecurityConfig {
                                 "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         // If this were locked, a 400 or 500 on a public page would turn into a 401.
                         .requestMatchers("/error").permitAll()
+                        // Has its own key, which DemoController checks.
+                        .requestMatchers(HttpMethod.PUT, "/demo/bugs").permitAll()
                         // Asked for every request. When B07 is off, this never matches, and the last rule locks it.
                         .requestMatchers(request -> bugs.isOn(Bug.B07) && oneFamilyMember.matches(request)).permitAll()
                         // A forgotten endpoint is locked, not open.

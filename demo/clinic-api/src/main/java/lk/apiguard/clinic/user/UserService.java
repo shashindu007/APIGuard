@@ -1,0 +1,35 @@
+package lk.apiguard.clinic.user;
+
+import java.util.List;
+
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class UserService {
+
+    private final UserRepository userRepository;
+
+    public UserService(UserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
+
+    public List<UserResponse> listAllForAdmin(Long currentUserId) {
+        checkIsAdmin(currentUserId);
+        return userRepository.findAll(Sort.by("id")).stream()
+                .map(UserResponse::from)
+                .toList();
+    }
+
+    /** Asks the database and not the token, so a changed role works at once. */
+    private void checkIsAdmin(Long userId) {
+        boolean isAdmin = userRepository.findById(userId)
+                .filter(user -> user.getRole() == Role.ADMIN)
+                .isPresent();
+        if (!isAdmin) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only an admin can see this.");
+        }
+    }
+}

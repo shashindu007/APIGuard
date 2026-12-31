@@ -131,6 +131,25 @@ class OpenApiTests {
     }
 
     @Test
+    void aReportListsItsLimits() throws Exception {
+        String schema = "$.components.schemas.ReportRequest";
+
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath(schema + ".required", containsInAnyOrder("title", "content")))
+                .andExpect(jsonPath(schema + ".properties.title.maxLength").value(100))
+                .andExpect(jsonPath(schema + ".properties.content.maxLength").value(2000))
+                .andExpect(jsonPath("$.components.schemas.ReportResponse.required",
+                        containsInAnyOrder("id", "ownerId", "title", "content")));
+    }
+
+    /** 3 public and 16 private ones. A new endpoint must be added here on purpose. */
+    @Test
+    void theFileListsAllNineteenEndpoints() throws Exception {
+        assertThat(endpoints(true)).hasSize(3);
+        assertThat(endpoints(false)).hasSize(16);
+    }
+
+    @Test
     void answersListTheFieldsThatAreAlwaysThere() throws Exception {
         String schemas = "$.components.schemas.";
 

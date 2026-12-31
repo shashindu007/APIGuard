@@ -3,6 +3,8 @@ package lk.apiguard.server.auth;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
 
 import lk.apiguard.server.common.ApiException;
 import lk.apiguard.server.common.ErrorCode;
@@ -18,12 +20,19 @@ public class AccountService {
 
     private final AppUserRepository appUserRepository;
     private final PasswordEncoder passwordEncoder;
+    private final TokenService tokenService;
     private final Clock clock;
 
-    public AccountService(AppUserRepository appUserRepository, PasswordEncoder passwordEncoder, Clock clock) {
+    /** We check this hash when nobody has the email. */
+    private final String hashForUnknownEmail;
+
+    public AccountService(AppUserRepository appUserRepository, PasswordEncoder passwordEncoder,
+            TokenService tokenService, Clock clock) {
         this.appUserRepository = appUserRepository;
         this.passwordEncoder = passwordEncoder;
+        this.tokenService = tokenService;
         this.clock = clock;
+        this.hashForUnknownEmail = passwordEncoder.encode("nobody has this password");
     }
 
     public UserResponse register(RegisterRequest request) {
@@ -41,6 +50,25 @@ public class AccountService {
             // Both requests saw a free email above. The unique rule of the table lets only one of them win.
             throw new ApiException(ErrorCode.EMAIL_TAKEN);
         }
+    }
+
+    /** An unknown email and a wrong password give the same answer, so login does not tell who has an account. */
+    public LoginResponse login(LoginRequest request) {
+        Optional<AppUser> user = appUserRepository.findByEmail(lowerCase(request.email()));
+        // BCrypt is slow. Without this work, an unknown email would get a faster answer, and that would tell it too.
+        String hash = user.map(AppUser::getPasswordHash).orElse(hashForUnknownEmail);
+        boolean passwordIsRight = passwordEncoder.matches(request.password(), hash);
+        if (user.isEmpty() || !passwordIsRight) {
+            throw new ApiException(ErrorCode.BAD_CREDENTIALS);
+        }
+        return tokenService.createFor(user.get().getId());
+    }
+
+    public UserResponse get(UUID userId) {
+        return appUserRepository.findById(userId)
+                .map(UserResponse::from)
+                // Only possible if the account is deleted while this request is running.
+                .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHENTICATED));
     }
 
     private static String lowerCase(String email) {

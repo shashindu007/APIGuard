@@ -7,6 +7,7 @@ public enum ErrorCode {
 
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "Validation failed", "The request is not valid."),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Login needed", "The token is missing, wrong or expired."),
+    BAD_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Login failed", "Wrong email or password."),
     NOT_FOUND(HttpStatus.NOT_FOUND, "Not found", "It does not exist, or it is not yours."),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "Method not allowed", "This path does not support this method."),
     EMAIL_TAKEN(HttpStatus.CONFLICT, "Email taken", "This email already has an account."),

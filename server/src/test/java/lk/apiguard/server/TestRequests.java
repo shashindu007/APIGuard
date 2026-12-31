@@ -1,8 +1,12 @@
 package lk.apiguard.server;
 
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.jayway.jsonpath.JsonPath;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
@@ -30,6 +34,15 @@ public final class TestRequests {
     public static String newAddress() {
         int number = LAST_ADDRESS.incrementAndGet();
         return "10.0." + number / 250 + "." + number % 250;
+    }
+
+    /** Creates an account, logs in, and returns the token. */
+    public static String tokenOfNewUser(MockMvc mockMvc, String email) throws Exception {
+        String account = account(email, "a-long-password");
+        mockMvc.perform(post("/api/v1/auth/register", account)).andExpect(status().isCreated());
+        String answer = mockMvc.perform(post("/api/v1/auth/login", account)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(answer, "$.accessToken");
     }
 
     /** The body for register and login. */

@@ -76,12 +76,14 @@ Every error uses `application/problem+json` (RFC 9457) with a stable `code`. The
 | 401 | `BAD_CREDENTIALS` | Wrong email or password |
 | 403 | `DEMO_READ_ONLY` | The public demo account used an endpoint that it may not use. It may use only `GET` endpoints and start scans (endpoint 19) |
 | 404 | `NOT_FOUND` | It does not exist, or it is not yours |
+| 405 | `METHOD_NOT_ALLOWED` | The path exists, but not with this method |
 | 409 | `EMAIL_TAKEN` | The email already has an account |
 | 409 | `SCAN_ALREADY_ACTIVE` | This project already has a scan waiting or running |
 | 409 | `SPEC_UNCHANGED` | The file is the same as the newest version |
 | 409 | `PROJECT_NOT_READY` | A spec or a test account is missing |
 | 409 | `LIMIT_REACHED` | Too many projects (5) or spec versions (20) |
 | 413 | `FILE_TOO_LARGE` | The file is larger than 2 MB |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | The body has the wrong format, for example text in place of JSON |
 | 429 | `TOO_MANY_REQUESTS` | Too many tries. See the `Retry-After` header |
 | 502 | `TARGET_UNREACHABLE` | The tested API did not answer correctly |
 | 500 | `INTERNAL_ERROR` | Our mistake. Never show a stack trace |

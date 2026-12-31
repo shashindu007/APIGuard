@@ -7,7 +7,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** Starts a real PostgreSQL in Docker for the tests. Testcontainers removes it afterwards. */
 @TestConfiguration(proxyBeanMethods = false)
-class TestDatabase {
+public class TestDatabase {
 
     /** "static": all test classes share one database, so each test must use its own email. */
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.7");

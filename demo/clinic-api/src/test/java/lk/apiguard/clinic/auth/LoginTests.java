@@ -49,7 +49,7 @@ class LoginTests {
         assertThat(token.getSubject()).isEqualTo(userId);
         assertThat(Duration.between(token.getIssuedAt(), token.getExpiresAt())).isEqualTo(Duration.ofMinutes(60));
         // Nothing private is inside, because anybody can read a JWT.
-        assertThat(token.getClaims()).containsOnlyKeys("sub", "iat", "exp");
+        assertThat(token.getClaims()).containsOnlyKeys("iss", "sub", "iat", "exp");
     }
 
     @Test

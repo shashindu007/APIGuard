@@ -50,10 +50,10 @@ class SecurityTests {
         mockMvc.perform(post("/logout")).andExpect(status().isUnauthorized());
     }
 
-    /** Without this test, the two tests below would also pass if every token were refused. */
+    /** Without this test, the three tests below would also pass if every token were refused. */
     @Test
     void acceptsAGoodToken() throws Exception {
-        String token = token(jwtKey, Instant.now().plusSeconds(600));
+        String token = token(jwtKey, JwtConfig.ISSUER, Instant.now().plusSeconds(600));
 
         mockMvc.perform(get(UNKNOWN_PAGE).header("Authorization", "Bearer " + token))
                 .andExpect(status().isNotFound());
@@ -62,7 +62,7 @@ class SecurityTests {
     @Test
     void refusesATokenFromAnotherKey() throws Exception {
         SecretKey attackerKey = new SecretKeySpec(new byte[32], "HmacSHA256");
-        String token = token(attackerKey, Instant.now().plusSeconds(600));
+        String token = token(attackerKey, JwtConfig.ISSUER, Instant.now().plusSeconds(600));
 
         mockMvc.perform(get(UNKNOWN_PAGE).header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnauthorized());
@@ -70,14 +70,24 @@ class SecurityTests {
 
     @Test
     void refusesAnExpiredToken() throws Exception {
-        String token = token(jwtKey, Instant.now().minusSeconds(600));
+        String token = token(jwtKey, JwtConfig.ISSUER, Instant.now().minusSeconds(600));
 
         mockMvc.perform(get(UNKNOWN_PAGE).header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnauthorized());
     }
 
-    private static String token(SecretKey key, Instant expiresAt) {
+    /** After a restart, the same user ID can belong to another person. */
+    @Test
+    void refusesATokenFromBeforeARestart() throws Exception {
+        String token = token(jwtKey, "clinic-api-from-an-earlier-start", Instant.now().plusSeconds(600));
+
+        mockMvc.perform(get(UNKNOWN_PAGE).header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private static String token(SecretKey key, String issuer, Instant expiresAt) {
         JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer(issuer)
                 .subject("2")
                 .issuedAt(expiresAt.minusSeconds(3600))
                 .expiresAt(expiresAt)

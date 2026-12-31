@@ -1,6 +1,7 @@
 package lk.apiguard.clinic.config;
 
 import java.util.Base64;
+import java.util.UUID;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -11,12 +12,19 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 /** The secret key of our login tokens. The encoder signs with it, and the decoder checks with it. */
 @Configuration
 public class JwtConfig {
+
+    /**
+     * A new name at every start, written into every token. The data is in memory, so after a restart
+     * user 4 can be another person. A token from before the restart has the old name and is refused.
+     */
+    public static final String ISSUER = "clinic-api-" + UUID.randomUUID();
 
     private static final int MIN_SECRET_BYTES = 32;
 
@@ -44,9 +52,11 @@ public class JwtConfig {
         return NimbusJwtEncoder.withSecretKey(jwtKey).build();
     }
 
-    /** Checks the signature and the end time of every token. */
+    /** Checks the signature, the end time and the issuer of every token. */
     @Bean
     JwtDecoder jwtDecoder(SecretKey jwtKey) {
-        return NimbusJwtDecoder.withSecretKey(jwtKey).macAlgorithm(MacAlgorithm.HS256).build();
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtKey).macAlgorithm(MacAlgorithm.HS256).build();
+        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(ISSUER));
+        return decoder;
     }
 }

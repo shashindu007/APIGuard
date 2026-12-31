@@ -54,7 +54,7 @@ public class AccountService {
     }
 
     private UserResponse createAccount(RegisterRequest request) {
-        if (request.password().getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+        if (isTooLong(request.password())) {
             throw ApiException.wrongField("password", "must have at most 72 bytes. Some letters need more than one");
         }
         String email = lowerCase(request.email());
@@ -77,15 +77,29 @@ public class AccountService {
         String limitKey = address + " " + email;
         wrongPasswords.take(limitKey);
 
-        Optional<AppUser> user = appUserRepository.findByEmail(email);
-        // BCrypt is slow. Without this work, an unknown email would get a faster answer, and that would tell it too.
-        String hash = user.map(AppUser::getPasswordHash).orElse(hashForUnknownEmail);
-        boolean passwordIsRight = passwordEncoder.matches(request.password(), hash);
-        if (user.isEmpty() || !passwordIsRight) {
+        Optional<AppUser> user;
+        try {
+            user = findByEmailAndPassword(email, request.password());
+        } catch (RuntimeException ourMistake) {
+            // For example, the database did not answer. That is not a wrong password.
+            wrongPasswords.giveBack(limitKey);
+            throw ourMistake;
+        }
+        if (user.isEmpty()) {
             throw new ApiException(ErrorCode.BAD_CREDENTIALS);
         }
         wrongPasswords.giveBack(limitKey);
         return tokenService.createFor(user.get().getId());
+    }
+
+    /** Empty for an unknown email and for a wrong password. */
+    private Optional<AppUser> findByEmailAndPassword(String email, String password) {
+        Optional<AppUser> user = appUserRepository.findByEmail(email);
+        // BCrypt is slow. Without this work, an unknown email would get a faster answer, and that would tell it too.
+        String hash = user.map(AppUser::getPasswordHash).orElse(hashForUnknownEmail);
+        // BCrypt compares only the first 72 bytes, so it would accept extra letters after them.
+        boolean passwordIsRight = passwordEncoder.matches(password, hash) && !isTooLong(password);
+        return passwordIsRight ? user : Optional.empty();
     }
 
     public UserResponse get(UUID userId) {
@@ -93,6 +107,10 @@ public class AccountService {
                 .map(UserResponse::from)
                 // Only possible if the account is deleted while this request is running.
                 .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHENTICATED));
+    }
+
+    private static boolean isTooLong(String password) {
+        return password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES;
     }
 
     private static String lowerCase(String email) {

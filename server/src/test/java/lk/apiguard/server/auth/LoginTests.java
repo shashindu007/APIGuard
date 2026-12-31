@@ -58,6 +58,33 @@ class LoginTests {
         assertThat(longPassword).isEqualTo(wrongPassword);
     }
 
+    /** A browser can still have a token from yesterday. It must not stop the user from logging in again. */
+    @Test
+    void anOldTokenDoesNotStopTheLogin() throws Exception {
+        mockMvc.perform(post(REGISTER, account("old-token@example.com", PASSWORD))
+                .header("Authorization", "Bearer old-token")).andExpect(status().isCreated());
+        mockMvc.perform(post(LOGIN, account("old-token@example.com", PASSWORD))
+                .header("Authorization", "Bearer old-token")).andExpect(status().isOk());
+    }
+
+    /** BCrypt compares only 72 bytes. This password has exactly 72. */
+    @Test
+    void refusesExtraLettersAfterTheLongestPassword() throws Exception {
+        String longest = "x".repeat(72);
+        mockMvc.perform(post(REGISTER, account("longest@example.com", longest))).andExpect(status().isCreated());
+
+        mockMvc.perform(post(LOGIN, account("longest@example.com", longest))).andExpect(status().isOk());
+        mockMvc.perform(post(LOGIN, account("longest@example.com", longest + "y")))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void refusesAHugeBody() throws Exception {
+        mockMvc.perform(post(LOGIN, account("huge@example.com", "x".repeat(200_000))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
             "{}",

@@ -1,0 +1,127 @@
+package lk.apiguard.clinic.bug;
+
+import static lk.apiguard.clinic.TestUsers.patientA;
+import static lk.apiguard.clinic.TestUsers.patientB;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+/** Integration tests: patient B really attacks patient A's records, with the bugs on and off. */
+@SpringBootTest
+@AutoConfigureMockMvc
+class BugTests {
+
+    /** Written into A's records. If B sees it, B has seen A's data. */
+    private static final String MARKER_OF_A = "marker-of-A";
+    private static final String CHANGE_OF_B = "changed-by-B";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private BugSwitches switches;
+
+    /** Other test classes use the same running app, and they expect the safe API. */
+    @AfterEach
+    void turnAllBugsOff() {
+        switches.set("none");
+    }
+
+    /** Tries every attack and not only one, so a switch that also opens another endpoint is found. */
+    @ParameterizedTest
+    @EnumSource
+    void onlyTheAttackOfTheBugThatIsOnWorks(Bug bug) throws Exception {
+        switches.set(bug.name());
+        assertThat(attacksThatWork()).containsExactly(bug);
+
+        switches.set("none");
+        assertThat(attacksThatWork()).isEmpty();
+    }
+
+    private List<Bug> attacksThatWork() throws Exception {
+        List<Bug> working = new ArrayList<>();
+        for (Bug bug : Bug.values()) {
+            if (attackWorks(bug)) {
+                working.add(bug);
+            }
+        }
+        return working;
+    }
+
+    /** Every attack uses a new record of A. For a change or a delete, A reads the record again as proof. */
+    private boolean attackWorks(Bug bug) throws Exception {
+        return switch (bug) {
+            case B01 -> showsDataOfA(asB(get(newAppointment())));
+            case B02 -> {
+                String appointment = newAppointment();
+                asB(put(appointment), appointmentWithNote(CHANGE_OF_B));
+                yield asA(get(appointment)).getContentAsString().contains(CHANGE_OF_B);
+            }
+            case B03 -> isGoneAfterBDeletes(newAppointment());
+            case B09 -> {
+                newAppointment();
+                yield showsDataOfA(asB(get("/appointments/search?patientId=2")));
+            }
+        };
+    }
+
+    private boolean isGoneAfterBDeletes(String address) throws Exception {
+        asB(delete(address));
+        return asA(get(address)).getStatus() == 404;
+    }
+
+    private static boolean showsDataOfA(MockHttpServletResponse answer) throws Exception {
+        return answer.getStatus() == 200 && answer.getContentAsString().contains(MARKER_OF_A);
+    }
+
+    private String newAppointment() throws Exception {
+        return createAsA("/appointments", appointmentWithNote(MARKER_OF_A));
+    }
+
+    private static String appointmentWithNote(String note) {
+        return """
+                { "doctorId": 1, "date": "2027-02-01", "note": "%s" }""".formatted(note);
+    }
+
+    /** Returns the address of the new record, for example "/appointments/5". */
+    private String createAsA(String path, String body) throws Exception {
+        MockHttpServletResponse answer = send(post(path).contentType(MediaType.APPLICATION_JSON).content(body), patientA());
+        assertThat(answer.getStatus()).isEqualTo(201);
+        return path + "/" + JsonPath.read(answer.getContentAsString(), "$.id");
+    }
+
+    private MockHttpServletResponse asA(MockHttpServletRequestBuilder request) throws Exception {
+        return send(request, patientA());
+    }
+
+    private MockHttpServletResponse asB(MockHttpServletRequestBuilder request) throws Exception {
+        return send(request, patientB());
+    }
+
+    private MockHttpServletResponse asB(MockHttpServletRequestBuilder request, String body) throws Exception {
+        return send(request.contentType(MediaType.APPLICATION_JSON).content(body), patientB());
+    }
+
+    private MockHttpServletResponse send(MockHttpServletRequestBuilder request, RequestPostProcessor user)
+            throws Exception {
+        return mockMvc.perform(request.with(user)).andReturn().getResponse();
+    }
+}

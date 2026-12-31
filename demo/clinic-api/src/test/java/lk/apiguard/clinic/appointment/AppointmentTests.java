@@ -3,7 +3,9 @@ package lk.apiguard.clinic.appointment;
 import static lk.apiguard.clinic.TestUsers.patientA;
 import static lk.apiguard.clinic.TestUsers.patientB;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -104,6 +106,24 @@ class AppointmentTests {
                 .andExpect(jsonPath("$[*].id", hasItem(idOfB)))
                 .andExpect(jsonPath("$[*].id", not(hasItem(idOfA))))
                 .andExpect(jsonPath("$[*].ownerId", not(hasItem(2))));
+    }
+
+    @Test
+    void theSearchWorksOnlyWithMyOwnId() throws Exception {
+        int idOfA = create(patientA(), CHECK_UP);
+
+        mockMvc.perform(get("/appointments/search?patientId=2").with(patientA()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", hasItem(idOfA)))
+                .andExpect(jsonPath("$[*].ownerId", everyItem(is(2))));
+        mockMvc.perform(get("/appointments/search?patientId=2").with(patientB()))
+                .andExpect(status().isNotFound());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/appointments/search", "/appointments/search?patientId=abc"})
+    void theSearchNeedsANumber(String address) throws Exception {
+        mockMvc.perform(get(address).with(patientA())).andExpect(status().isBadRequest());
     }
 
     @Test

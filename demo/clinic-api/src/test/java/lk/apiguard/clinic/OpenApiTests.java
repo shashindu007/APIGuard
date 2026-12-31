@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.oneOf;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
@@ -79,7 +80,7 @@ class OpenApiTests {
     @Test
     void theOnlyInputsInAnAddressAreIds() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
-                .andExpect(jsonPath("$.paths..parameters[*].name", everyItem(is("id"))));
+                .andExpect(jsonPath("$.paths..parameters[*].name", everyItem(is(oneOf("id", "patientId")))));
     }
 
     /** Without a real doctor as the example, APIGuard cannot create an appointment. */

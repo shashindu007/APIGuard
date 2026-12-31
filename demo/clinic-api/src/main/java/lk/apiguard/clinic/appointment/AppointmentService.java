@@ -31,6 +31,14 @@ public class AppointmentService {
                 .toList();
     }
 
+    /** A patient may search only with their own ID. */
+    public List<AppointmentResponse> search(Long ownerId, Long patientId) {
+        if (!patientId.equals(ownerId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return list(ownerId);
+    }
+
     public AppointmentResponse get(Long ownerId, Long id) {
         return AppointmentResponse.from(findOwn(ownerId, id));
     }
